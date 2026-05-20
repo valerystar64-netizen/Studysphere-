@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A student profile.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "avatar": { "type": "string" },
+        "school": { "type": "string" },
+        "class": { "type": "string" },
+        "bio": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "role": { "type": "string" }
+      },
+      "required": ["name", "email", "createdAt", "role"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "A chatroom (public or private group).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "coverURL": { "type": "string" },
+        "type": { "type": "string", "enum": ["public", "group"] },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["name", "type", "createdAt"]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "A member of a chatroom.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["member", "admin"] },
+        "joinedAt": { "type": "number" }
+      },
+      "required": ["userId", "role", "joinedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A message in a chatroom.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["senderId", "text", "createdAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "A saved AI explanation.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["title", "content", "createdAt"]
+    },
+    "FlashcardSet": {
+      "title": "FlashcardSet",
+      "description": "A set of flashcards saved by the user.",
+      "type": "object",
+      "properties": {
+        "topic": { "type": "string" },
+        "cards": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "term": { "type": "string" },
+                    "definition": { "type": "string" }
+                }
+            }
+        },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["topic", "cards", "createdAt"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Educational video.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "videoUrl": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "category": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "ownerId": { "type": "string" },
+        "likesCount": { "type": "number" },
+        "viewsCount": { "type": "number" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["title", "videoUrl", "ownerId", "createdAt"]
+    },
+    "VideoComment": {
+      "title": "VideoComment",
+      "description": "Comment on a video.",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userAvatar": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["videoId", "userId", "text", "createdAt"]
+    },
+    "SavedVideo": {
+      "title": "SavedVideo",
+      "description": "User's saved videos.",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string" },
+        "savedAt": { "type": "number" }
+      },
+      "required": ["videoId", "savedAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Stores user profiles."
+    },
+    "rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Stores chatrooms."
+    },
+    "rooms/{roomId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/RoomMember" },
+      "description": "Stores members belonging to a room."
+    },
+    "rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Stores messages within a room."
+    },
+    "users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "Stores user's saved bookmarks."
+    },
+    "users/{userId}/flashcardSets/{setId}": {
+      "schema": { "$ref": "#/entities/FlashcardSet" },
+      "description": "Stores user's saved flashcards."
+    },
+    "users/{userId}/savedVideos/{saveId}": {
+      "schema": { "$ref": "#/entities/SavedVideo" },
+      "description": "Stores user's saved videos."
+    },
+    "videos/{videoId}": {
+      "schema": { "$ref": "#/entities/Video" },
+      "description": "Stores educational videos."
+    },
+    "videos/{videoId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/VideoComment" },
+      "description": "Stores comments on videos."
+    }
+  }
+}

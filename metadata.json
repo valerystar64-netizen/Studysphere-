@@ -1,0 +1,10 @@
+{
+  "name": "StudySphere",
+  "description": "A powerful modern AI-powered student learning mobile app with real-time chat, AI notes analysis, and study tools.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,221 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn(); } 
+    
+    function isAdmin() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' || request.auth.token.email == 'valerystar64@gmail.com';
+    }
+
+    // User Blueprint
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'email', 'createdAt', 'role']) 
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.email is string && data.email.size() <= 100
+        && data.createdAt is number
+        && data.role is string && (data.role == 'student' || data.role == 'admin')
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 3000000))
+        && (!('school' in data) || (data.school is string && data.school.size() <= 100))
+        && (!('class' in data) || (data.class is string && data.class.size() <= 100))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 500));
+    }
+
+    match /users/{userId} {
+      allow get: if isVerified();
+      allow list: if false;
+      allow create: if isVerified() 
+        && request.auth.uid == userId 
+        && isValidUser(incoming())
+        && incoming().email == request.auth.token.email;
+      allow update: if isVerified()
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatar', 'school', 'class', 'bio']);
+    }
+
+    // Room Blueprint
+    function isValidRoom(data) {
+      return data.keys().hasAll(['name', 'type', 'createdAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.type is string && (data.type == 'public' || data.type == 'group')
+        && data.createdAt is number
+        && (!('description' in data) || (data.description is string && data.description.size() <= 500))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 3000000))
+        && (!('coverURL' in data) || (data.coverURL is string && data.coverURL.size() <= 3000000))
+        && (!('ownerId' in data) || (data.ownerId is string && data.ownerId.size() <= 128));
+    }
+
+    match /rooms/{roomId} {
+      allow get: if isVerified();
+      allow list: if isVerified();
+      allow create: if isVerified()
+        && isValidRoom(incoming())
+        && (!('ownerId' in incoming()) || incoming().ownerId == request.auth.uid);
+      allow update: if isVerified()
+        && existing().ownerId == request.auth.uid
+        && isValidRoom(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().type == existing().type
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'photoURL', 'coverURL']);
+    }
+
+    // RoomMember Blueprint
+    function isValidRoomMember(data) {
+      return data.keys().hasAll(['userId', 'role', 'joinedAt'])
+        && data.userId is string && data.userId.size() <= 128
+        && data.role is string && (data.role == 'member' || data.role == 'admin')
+        && data.joinedAt is number;
+    }
+
+    match /rooms/{roomId}/members/{memberId} {
+      allow get: if isVerified() && (
+        get(/databases/$(database)/documents/rooms/$(roomId)).data.type == 'public'
+        || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+      );
+      allow list: if isVerified() && (
+        get(/databases/$(database)/documents/rooms/$(roomId)).data.type == 'public'
+        || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+      );
+      allow create: if isVerified()
+        && memberId == request.auth.uid
+        && request.auth.uid == incoming().userId
+        && isValidRoomMember(incoming())
+        && incoming().role == 'member';
+      allow update: if false; 
+      allow delete: if isVerified() && request.auth.uid == memberId;
+    }
+
+    // Message Blueprint
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderId', 'text', 'createdAt'])
+        && data.senderId is string && data.senderId.size() <= 128
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
+        && data.createdAt is number
+        && (!('senderName' in data) || data.senderName is string)
+        && (!('senderAvatar' in data) || data.senderAvatar is string);
+    }
+
+    match /rooms/{roomId}/messages/{messageId} {
+      allow get: if isVerified() && (
+        get(/databases/$(database)/documents/rooms/$(roomId)).data.type == 'public'
+        || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+      );
+      allow list: if isVerified() && (
+        get(/databases/$(database)/documents/rooms/$(roomId)).data.type == 'public'
+        || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+      );
+      allow create: if isVerified()
+        && incoming().senderId == request.auth.uid
+        && isValidMessage(incoming())
+        && (
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.type == 'public'
+          || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+        );
+      allow update: if false;
+      allow delete: if isVerified() && existing().senderId == request.auth.uid;
+    }
+    
+    // Bookmark
+    function isValidBookmark(data) {
+      return data.keys().hasAll(['title', 'content', 'createdAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 200
+        && data.content is string && data.content.size() > 0 && data.content.size() <= 10000
+        && data.createdAt is number;
+    }
+
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get: if isVerified() && request.auth.uid == userId;
+      allow list: if isVerified() && request.auth.uid == userId;
+      allow create: if isVerified()
+        && request.auth.uid == userId
+        && isValidBookmark(incoming());
+      allow update: if false;
+      allow delete: if isVerified() && request.auth.uid == userId;
+    }
+    
+    // FlashcardSet
+    function isValidFlashcardSet(data) {
+      return data.keys().hasAll(['topic', 'cards', 'createdAt'])
+        && data.topic is string && data.topic.size() > 0 && data.topic.size() <= 200
+        && data.cards is list && data.cards.size() >= 0 && data.cards.size() <= 100
+        && data.createdAt is number;
+    }
+    
+    match /users/{userId}/flashcardSets/{setId} {
+      allow get: if isVerified() && request.auth.uid == userId;
+      allow list: if isVerified() && request.auth.uid == userId;
+      allow create: if isVerified()
+        && request.auth.uid == userId
+        && isValidFlashcardSet(incoming());
+      allow update: if false;
+      allow delete: if isVerified() && request.auth.uid == userId;
+    }
+
+    // SavedVideo
+    function isValidSavedVideo(data) {
+      return data.keys().hasAll(['videoId', 'savedAt'])
+        && data.videoId is string
+        && data.savedAt is number;
+    }
+
+    match /users/{userId}/savedVideos/{saveId} {
+      allow read, write: if isVerified() && request.auth.uid == userId;
+    }
+
+    // Video
+    function isValidVideo(data) {
+      return data.keys().hasAll(['title', 'videoUrl', 'ownerId', 'createdAt'])
+        && data.title is string && data.title.size() > 0
+        && data.videoUrl is string
+        && (!('description' in data) || data.description is string)
+        && (!('thumbnailUrl' in data) || data.thumbnailUrl is string)
+        && (!('category' in data) || data.category is string)
+        && (!('tags' in data) || data.tags is list)
+        && (!('likesCount' in data) || data.likesCount is number)
+        && (!('viewsCount' in data) || data.viewsCount is number)
+        && data.ownerId is string
+        && data.createdAt is number;
+    }
+
+    match /videos/{videoId} {
+      allow get: if isVerified();
+      allow list: if isVerified();
+      allow create: if isVerified() && isAdmin() && isValidVideo(incoming()) && incoming().ownerId == request.auth.uid;
+      allow update: if isVerified() && ( (isAdmin() && existing().ownerId == request.auth.uid) || incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'viewsCount']) );
+      allow delete: if isVerified() && isAdmin() && existing().ownerId == request.auth.uid;
+      
+      // VideoComment
+      function isValidVideoComment(data) {
+        return data.keys().hasAll(['videoId', 'userId', 'text', 'createdAt'])
+          && data.videoId is string
+          && data.userId is string
+          && data.text is string
+          && data.createdAt is number
+          && (!('userName' in data) || data.userName is string)
+          && (!('userAvatar' in data) || data.userAvatar is string);
+      }
+
+      match /comments/{commentId} {
+        allow get: if isVerified();
+        allow list: if isVerified();
+        allow create: if isVerified() && incoming().userId == request.auth.uid && isValidVideoComment(incoming());
+        allow update: if isVerified() && existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['text']);
+        allow delete: if isVerified() && (existing().userId == request.auth.uid || isAdmin());
+      }
+    }
+  }
+}
